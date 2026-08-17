@@ -1,4 +1,9 @@
 services:
+
+  postgres:
+    ports:
+      - "5432:5432" # открываем наружу на время тестирования
+  
   backend:
     volumes:
       - .:/app

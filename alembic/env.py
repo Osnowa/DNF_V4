@@ -7,6 +7,7 @@ from alembic import context
 
 from database.db import Base
 from database.models import DBWords
+from database.models import User
 
 from environs import Env
 
