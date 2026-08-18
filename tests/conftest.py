@@ -1,68 +1,101 @@
 import pytest
-import pytest_asyncio  
+import pytest_asyncio
+from testcontainers.community.postgres import PostgresContainer
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from main import app
 from database.db import get_session, Base
-from database.models import DBWords
 
-TEST_DATABASE_URL = "sqlite+aiosqlite:///test.db" # тестовая БД прямо в корне проекта, где запущен скрипт 
+@pytest.fixture(scope="session")
+def postgres_container():
+    '''Один контейнер на все тесты ! Поднимать контейнер на каждый тест слишком дорого !'''
+    with PostgresContainer("postgres:16-alpine") as container:
+        yield container 
 
-engine = create_async_engine(TEST_DATABASE_URL)
-test_async_session = async_sessionmaker(engine, expire_on_commit=False)
 
+@pytest_asyncio.fixture(scope="session")
+async def engine(postgres_container):
+    '''Движок для нашей БД, меняем синхронный на асинхронный'''
+    sync_url = postgres_container.get_connection_url() # получаемя синхронный url движка
+    async_url = sync_url.replace("postgresql+psycopg2", "postgresql+asyncpg") # меняем синхронный движок на асинхронный
+ 
+    engine = create_async_engine(async_url) # создаем асинхронный движок
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
-async def setur_database():
-    '''Создаем таблицы, передаем в приложение и удаляем после тестов'''
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(Base.metadata.create_all) # создаем таблицы
 
-    yield 
+    yield engine
 
-    # удаляем таблицы после тестов
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
 
 
 @pytest_asyncio.fixture
-async def db():
-    '''Обычная сессия — commit() внутри теста работает как обычно, никаких
-    транзакционных костылей. Изоляция — очисткой таблиц после теста.'''
-    async with test_async_session() as session:
-        yield session
+async def db(engine):
+    '''Сессия для работы с БД'''
+    connection = await engine.connect() # создаем соединение
+    await connection.begin() # начинаем транзакцию
 
-    async with engine.begin() as conn:
-        for table in reversed(Base.metadata.sorted_tables):
-            await conn.execute(table.delete())
+    session = AsyncSession( # настраиваем сессию
+        bind = connection,
+        expire_on_commit = False,
+        join_transaction_mode="create_savepoint"
+    )
+
+    yield session
+
+    await session.close() # закрываем сессию
+    await connection.rollback() # откатываем все, что накопилось за тест
+    await connection.close() # закрываем соединение
 
 
 @pytest_asyncio.fixture
 async def client(db):
-    '''Создаем тестовое приложение, передаем в нее нашу сессию, заменяем зависимости'''
-    async def override_get_db():
+    '''Настраиваем тестовый клиент, меняем зависимости'''
+    async def override_get_db(): # переопределяем зависимость
         yield db
 
-    app.dependency_overrides[get_session] = override_get_db # подменяем Depends из нашего приложения
+    app.dependency_overrides[get_session] = override_get_db
 
-    async with AsyncClient(
+    async with AsyncClient( # настраиваем тестовый клиент
         transport=ASGITransport(app=app),
         base_url="http://test"
-    ) as c :
+    ) as c:
         yield c
 
-    app.dependency_overrides.clear()
-
-### === Фикстра помошница, что бы не создавать запросы на наполнение БД === ###
+    app.dependency_overrides = {} # сброс зависимостей, что бы не просочилось в другие тесты
 
 
-@pytest_asyncio.fixture
-async def test_words(db):
-    '''Создаем тестовые слова внутри нашей БД'''
-    words = [
-        DBWords(word="apple", word_translate="яблоко"),
-        DBWords(word="wear", word_translate="носить")
-    ]
-    db.add_all(words) # добавляем слова
-    await db.commit()
-    return words
+
+### === Функции помошники для регистрации и авторизации === ###
+
+async def register(client, email: str, password: str) -> dict:
+    '''Регистрируем юзера, возвращаем json профиля'''
+    response = await client.post(
+        "/auth/register",
+        json={
+            "email": email,
+            "password": password
+        }
+    )
+
+    assert response.status_code == 201, response.text
+    return response.json() # id, email
+
+async def login(client, email: str, password: str) -> str:
+    '''Стучися в ручку авторизации, получаем токен'''
+    response = await client.post(
+        "/auth/login",
+        json={
+            "email": email,
+            "password": password
+        }
+    )
+
+    assert response.status_code == 200, response.text
+    return response.json()["access_token"]
+
+
+async def register_and_login(client, email : str, password : str = "test123") -> str:
+    '''Регистрируем и сразу логиним полльзователя, получаем токен'''
+    await register(client, email, password)
+    return await login(client, email, password)

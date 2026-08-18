@@ -19,7 +19,7 @@ async def get_me(current_user: CurrentUserDep):
     return current_user
 
 
-@router.get("/", response_model=list[WordGet])
+@router.get("", response_model=list[WordGet])
 async def get_words(session: SessionDep, current_user: CurrentUserDep):
     '''Получаем все слова'''
     logger.info('Заходим в ручку получения слов')
@@ -40,7 +40,7 @@ async def get_word(word_id: int, session: SessionDep, current_user: CurrentUserD
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Слово не найдено")
 
 
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=WordGet)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=WordGet)
 async def add_word(word_get: WordAdd, session: SessionDep, current_user: CurrentUserDep):
     '''Добавляем слово'''
     logger.info('Заходим в ручку добавления слова')
@@ -73,7 +73,7 @@ async def delete_word(word_id: int, session: SessionDep, current_user: CurrentUs
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Слово не найдено")
 
 
-@router.delete("/", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_all_words(session: SessionDep, current_user: CurrentUserDep):
     '''Удаляем все слова'''
     logger.info('Заходим в ручку удаления всех слов')

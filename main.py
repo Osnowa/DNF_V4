@@ -3,7 +3,7 @@ from fastapi import FastAPI
 import logging
 from logging_setur import setur_logging
 from database.db import disponse_engine
-from auth.router import router as router_auth
+from auth.router_auth import router as router_auth
 from router_words import router as router_words
 from router_words_admin import router as router_words_admin
 
@@ -23,7 +23,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title='DNF_V4',
     description='Простое backand приложение для отработки навыков програмирования\n' \
-    ' - Docker - PostgreSQL - Alembic - FastAPI - SQLAlchemy ',
+    ' - Docker - PostgreSQL - Alembic - FastAPI - SQLAlchemy - Pytest',
     version='1.0.0',
     lifespan=lifespan
     )

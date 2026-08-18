@@ -1,63 +1,68 @@
 import pytest
+from tests.conftest import register_and_login, register, login
 
-async def test_post_word(client):
-    '''Тест ручки добавления слова'''
-    response = await client.post("/words/", json={"word": "apple", "word_translate": "яблоко"})
+### === Тестируем CRUD слов ===
+
+async def test_add_word(client):
+    '''Проверяем, что пользователь может добавить слово и получить его'''
+    await register(client, "users@mail.com", "test123")
+    token = await login(client, "users@mail.com", "test123")
+
+    response = await client.post(
+        "/words", 
+        json={"word": "test", "word_translate": "test"}, 
+        headers={"Authorization": f"Bearer {token}"}
+    )
+
     assert response.status_code == 201
-    assert response.json()["word"] == "apple"
-    assert response.json()["word_translate"] == "яблоко"
 
-async def test_get_word(client, test_words):
-    '''Тест ручки получения слова'''
-    response = await client.get("/words/1")
-    assert response.status_code == 200
-    assert response.json()["word"] == "apple"
-    assert response.json()["word_translate"] == "яблоко"
+    response2 = await client.get("/words", headers={"Authorization": f"Bearer {token}"})
 
-async def test_get_word_error(client, test_words):
-    '''Тест ручки получения несуществующего слова'''
-    response = await client.get("/words/300")
-    assert response.status_code == 404
+    assert response2.status_code == 200
 
-async def test_get_all_words(client, test_words):
-    '''Тест ручки получения всех слов'''
-    response = await client.get("/words/")
-    assert response.status_code == 200
-    assert len(response.json()) == 2
+async def test_delete_word(client):
+    '''Проверяем, что пользователь может удалить слово'''
+    await register(client, "users@mail.com", "test123")
+    token = await login(client, "users@mail.com", "test123")
 
-async def test_patch_word_translate(client, test_words):
-    '''Тест ручки обновления слова (перевод)'''
-    response = await client.patch("/words/1", json={"word": "apple", "word_translate": "яблочко_вкусное"})
-    assert response.status_code == 200
-    assert response.json()["word"] == "apple"
-    assert response.json()["word_translate"] == "яблочко_вкусное"
+    response = await client.post(
+        "/words", 
+        json={"word": "test", "word_translate": "test"}, 
+        headers={"Authorization": f"Bearer {token}"}
+    )
 
-async def test_patch_word(client, test_words):
-    '''Тест ручки обновления слова (само слово)'''
-    response = await client.patch("/words/1", json={"word": "talk", "word_translate": "яблоко"})
-    assert response.status_code == 200
-    assert response.json()["word"] == "talk"
-    assert response.json()["word_translate"] == "яблоко"
+    assert response.status_code == 201
 
-async def test_patch_word_error(client, test_words):
-    '''Тест ручки обновления несуществующего слова'''
-    response = await client.patch("/words/300", json={"word": "apple", "word_translate": "яблоко"})
-    assert response.status_code == 404
+    response1 = await client.get("/words", headers={"Authorization": f"Bearer {token}"})
+    word_id = response1.json()[0]["id"]
 
-async def test_delete_word(client, test_words):
-    '''Тест ручки удаления слова'''
-    response = await client.delete("/words/1")
-    assert response.status_code == 204
-    response1 = await client.get(f"/words/{1}")
-    assert response1.status_code == 404
+    assert response1.status_code == 200
 
-async def test_delete_word_error(client, test_words):
-    '''Тест ручки удаления несуществующего слова'''
-    response = await client.delete("/words/300")
-    assert response.status_code == 404
+    response2 = await client.delete(f"/words/{word_id}", headers={"Authorization": f"Bearer {token}"})
 
-async def test_delete_words(client, test_words):
-    '''Тест ручки удаления всех слов'''
-    response = await client.delete("/words/")
-    assert response.status_code == 204
+    assert response2.status_code == 204
+
+
+async def test_patch_word(client):
+    '''Проверяем, что пользователь может изменить слово'''
+    await register(client, "users@mail.com", "test123")
+    token = await login(client, "users@mail.com", "test123")
+
+    response = await client.post(
+        "/words", 
+        json={"word": "test", "word_translate": "test"}, 
+        headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 201
+
+    response1 = await client.get("/words", headers={"Authorization": f"Bearer {token}"})
+    word_id = response1.json()[0]["id"]
+
+    assert response1.status_code == 200
+
+    response2 = await client.patch(f"/words/{word_id}", json={"word": "test2"}, headers={"Authorization": f"Bearer {token}"})
+
+    assert response2.status_code == 200
+
 

@@ -28,6 +28,7 @@ def create_access_token(data:dict) -> str:
     '''Создаем токен'''
     # data is payload, в нем хранится служебная информация, обычно id и время жизни токена 
     to_encode = data.copy() # копия, что бы не менять оригинал
+    
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES) # время жизни токена в минутах
     to_encode["exp"] = expire
 
