@@ -5,6 +5,7 @@ from logging_setur import setur_logging
 from database.db import disponse_engine
 from auth.router import router as router_auth
 from router_words import router as router_words
+from router_words_admin import router as router_words_admin
 
 
 logger = logging.getLogger(__name__)
@@ -29,3 +30,4 @@ app = FastAPI(
 
 app.include_router(router_words)
 app.include_router(router_auth)
+app.include_router(router_words_admin)

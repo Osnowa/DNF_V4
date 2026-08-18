@@ -40,3 +40,14 @@ async def get_current_user(
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)] # создаем зависимость
+
+async def require_admin(
+    current_user: CurrentUserDep
+) -> User:
+    '''Проверяем что пользователь является админом'''
+    if current_user.role == 'admin':
+        return current_user
+    else:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="У Вас нет прав !!!")
+
+AdminDep = Annotated[User, Depends(require_admin)]
